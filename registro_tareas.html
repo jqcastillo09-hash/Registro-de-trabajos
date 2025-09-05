@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Registro de Tareas Diarias</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f4f9;
+      margin: 0;
+      padding: 20px;
+    }
+    h1 {
+      text-align: center;
+    }
+    form, .filter, .export {
+      background: white;
+      padding: 15px;
+      border-radius: 10px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+      max-width: 700px;
+      margin: 0 auto 20px;
+    }
+    input, textarea, button, select {
+      width: 100%;
+      padding: 10px;
+      margin: 5px 0;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+    }
+    button {
+      background: #007bff;
+      color: white;
+      border: none;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #0056b3;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 20px;
+    }
+    th, td {
+      padding: 10px;
+      border: 1px solid #ccc;
+      text-align: center;
+    }
+    th {
+      background: #007bff;
+      color: white;
+    }
+    .total {
+      margin-top: 15px;
+      text-align: right;
+      font-weight: bold;
+    }
+    .delete-btn {
+      background: #dc3545;
+      color: white;
+      border: none;
+      padding: 5px 10px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .delete-btn:hover {
+      background: #a71d2a;
+    }
+  </style>
+</head>
+<body>
+  <h1>📋 Registro de Tareas Diarias</h1>
+
+  <form id="taskForm">
+    <label>Fecha:</label>
+    <input type="date" id="date" required>
+
+    <label>Lugar:</label>
+    <input type="text" id="place" required>
+
+    <label>Operario:</label>
+    <input type="text" id="worker" required>
+
+    <label>Tarea:</label>
+    <textarea id="task" rows="2" required></textarea>
+
+    <label>Horas utilizadas:</label>
+    <input type="number" id="hours" step="0.1" min="0" required>
+
+    <button type="submit">Agregar Tarea</button>
+  </form>
+
+  <div class="filter">
+    <label>Filtrar por fecha:</label>
+    <input type="date" id="filterDate">
+    <button onclick="applyFilter()">Filtrar</button>
+    <button onclick="clearFilter()">Quitar Filtro</button>
+
+    <label>Filtrar por operario:</label>
+    <input type="text" id="filterWorker" placeholder="Nombre del operario">
+    <button onclick="applyWorkerFilter()">Filtrar</button>
+    <button onclick="clearWorkerFilter()">Quitar Filtro</button>
+  </div>
+
+  <div class="export">
+    <button onclick="exportToCSV()">📂 Exportar a Excel (CSV)</button>
+    <button onclick="exportToPDF()">📄 Exportar a PDF</button>
+  </div>
+
+  <table id="taskTable">
+    <thead>
+      <tr>
+        <th>Fecha</th>
+        <th>Lugar</th>
+        <th>Operario</th>
+        <th>Tarea</th>
+        <th>Horas</th>
+        <th>Acciones</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <div class="total" id="totalHours">Total de horas: 0</div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <script>
+    const form = document.getElementById('taskForm');
+    const tableBody = document.querySelector('#taskTable tbody');
+    const totalHoursDiv = document.getElementById('totalHours');
+    const filterDateInput = document.getElementById('filterDate');
+    const filterWorkerInput = document.getElementById('filterWorker');
+
+    // Cargar datos guardados
+    let tasks = JSON.parse(localStorage.getItem('tasks')) || [];
+    let filteredDate = null;
+    let filteredWorker = null;
+    renderTable();
+
+    form.addEventListener('submit', function(e) {
+      e.preventDefault();
+      const date = document.getElementById('date').value;
+      const place = document.getElementById('place').value;
+      const worker = document.getElementById('worker').value;
+      const task = document.getElementById('task').value;
+      const hours = parseFloat(document.getElementById('hours').value);
+
+      tasks.push({ date, place, worker, task, hours });
+      localStorage.setItem('tasks', JSON.stringify(tasks));
+      renderTable();
+      form.reset();
+    });
+
+    function renderTable() {
+      tableBody.innerHTML = '';
+      let total = 0;
+      tasks.forEach((t, index) => {
+        if ((!filteredDate || t.date === filteredDate) && (!filteredWorker || t.worker.toLowerCase() === filteredWorker.toLowerCase())) {
+          total += parseFloat(t.hours);
+          const row = `<tr>
+            <td>${t.date}</td>
+            <td>${t.place}</td>
+            <td>${t.worker}</td>
+            <td>${t.task}</td>
+            <td>${t.hours}</td>
+            <td><button class="delete-btn" onclick="deleteTask(${index})">Borrar</button></td>
+          </tr>`;
+          tableBody.innerHTML += row;
+        }
+      });
+      totalHoursDiv.textContent = `Total de horas: ${total}`;
+    }
+
+    function deleteTask(index) {
+      tasks.splice(index, 1);
+      localStorage.setItem('tasks', JSON.stringify(tasks));
+      renderTable();
+    }
+
+    function applyFilter() {
+      filteredDate = filterDateInput.value;
+      renderTable();
+    }
+
+    function clearFilter() {
+      filteredDate = null;
+      filterDateInput.value = '';
+      renderTable();
+    }
+
+    function applyWorkerFilter() {
+      filteredWorker = filterWorkerInput.value.trim();
+      renderTable();
+    }
+
+    function clearWorkerFilter() {
+      filteredWorker = null;
+      filterWorkerInput.value = '';
+      renderTable();
+    }
+
+    function exportToCSV() {
+      let csv = 'Fecha,Lugar,Operario,Tarea,Horas\n';
+      tasks.forEach(t => {
+        csv += `${t.date},${t.place},${t.worker},${t.task},${t.hours}\n`;
+      });
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'registro_tareas.csv';
+      link.click();
+    }
+
+    function exportToPDF() {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+      doc.text('Registro de Tareas', 10, 10);
+      let y = 20;
+      tasks.forEach(t => {
+        doc.text(`${t.date} | ${t.place} | ${t.worker} | ${t.task} | ${t.hours}h`, 10, y);
+        y += 10;
+      });
+      doc.save('registro_tareas.pdf');
+    }
+  </script>
+</body>
+</html>
